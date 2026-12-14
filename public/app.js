@@ -2590,7 +2590,7 @@
     const fichasEnEscena = (state.fichas || []).filter(f => {
       const tipoLower = (f.tipo || '').toLowerCase().trim();
       const esJugador = !tipoLower || tipoLower === 'jugador' || tipoLower === 'personaje' || tipoLower === 'pj';
-      return esJugador || f.escena_id === escCur?.id;
+      return esJugador || !escCur?.id || !f.escena_id || String(f.escena_id) === String(escCur.id);
     });
     fichasEnEscena.forEach(ficha => {
       // Si la ficha está oculta por el DM: jugadores no la ven en absoluto, DM la ve translúcida
@@ -4373,6 +4373,7 @@
       };
 
       if (id) {
+        fichaData.escenaId = getEscenaActual()?.id || state.escenaActiva?.id || null;
         socket?.emit('actualizar_ficha', { partidaId: state.partida.id, fichaData });
       } else {
         socket?.emit('crear_ficha', { partidaId: state.partida.id, escenaId: state.escenaActiva.id, fichaData });
@@ -5803,7 +5804,7 @@
     let listToRender = [...(state.fichas || [])].filter(f => {
       const tipo = (f.tipo || 'jugador').toLowerCase().trim();
       if (!tipo || tipo === 'jugador' || tipo === 'pj' || tipo === 'personaje') return true;
-      if (!escenaActualId) return true;
+      if (!escenaActualId || !f.escena_id) return true;
       return String(f.escena_id) === String(escenaActualId);
     });
     // Filtrar fichas ocultas para jugadores

@@ -1428,6 +1428,18 @@ io.on('connection', (socket) => {
       // Si no es DM y la ficha es un PJ sin dueño asignado, el jugador que la edita la reclama
       const tipoLower = (current.tipo || '').toLowerCase().trim();
       const esPJ = !tipoLower || tipoLower === 'jugador' || tipoLower === 'pj' || tipoLower === 'personaje';
+      const newTipoLower = (tipo || '').toLowerCase().trim();
+      const newEsPJ = !newTipoLower || newTipoLower === 'jugador' || newTipoLower === 'pj' || newTipoLower === 'personaje';
+
+      let finalEscenaId = current.escena_id;
+      if ((esPJ && !newEsPJ) || !finalEscenaId) {
+        finalEscenaId = fichaData.escenaId || fichaData.escena_id || finalEscenaId;
+        if (!finalEscenaId) {
+          const partidaRow = await dbGet(`SELECT escena_activa_id FROM partidas WHERE id = ?`, [partidaId]);
+          finalEscenaId = partidaRow?.escena_activa_id || null;
+        }
+      }
+
       let finalJugadorId = current.jugador_id;
       if (socket.data?.esDM) {
         finalJugadorId = (jugador_id !== undefined ? jugador_id : (jugadorId !== undefined ? jugadorId : current.jugador_id));
@@ -1445,8 +1457,8 @@ io.on('connection', (socket) => {
         : (current.efectos || '[]');
 
       await dbRun(
-        `UPDATE fichas SET nombre = ?, tipo = ?, jugador_id = ?, imagen = ?, fuerza = ?, destreza = ?, constitucion = ?, inteligencia = ?, sabiduria = ?, carisma = ?, hp_actual = ?, hp_maximo = ?, ac = ?, velocidad = ?, iniciativa = ?, nivel = ?, altura = ?, tamanio_base = ?, color_aro = ?, gigante = ?, notas = ?, revelado = ?, oculto = ?, efectos = ? WHERE id = ?`,
-        [finalNombre, tipo, finalJugadorId, imagen, fuerza, destreza, constitucion, inteligencia, sabiduria, carisma, hp_actual, hp_maximo, ac, velocidad, iniciativa, nivel, altura, tamanio_base, color_aro || '#c9a84c', finalGigante, notas, finalRevelado, finalOculto, finalEfectos, id]
+        `UPDATE fichas SET escena_id = ?, nombre = ?, tipo = ?, jugador_id = ?, imagen = ?, fuerza = ?, destreza = ?, constitucion = ?, inteligencia = ?, sabiduria = ?, carisma = ?, hp_actual = ?, hp_maximo = ?, ac = ?, velocidad = ?, iniciativa = ?, nivel = ?, altura = ?, tamanio_base = ?, color_aro = ?, gigante = ?, notas = ?, revelado = ?, oculto = ?, efectos = ? WHERE id = ?`,
+        [finalEscenaId, finalNombre, tipo, finalJugadorId, imagen, fuerza, destreza, constitucion, inteligencia, sabiduria, carisma, hp_actual, hp_maximo, ac, velocidad, iniciativa, nivel, altura, tamanio_base, color_aro || '#c9a84c', finalGigante, notas, finalRevelado, finalOculto, finalEfectos, id]
       );
 
       const fichaActualizada = await dbGet(`SELECT * FROM fichas WHERE id = ?`, [id]);
