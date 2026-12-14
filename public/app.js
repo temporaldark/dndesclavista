@@ -1029,7 +1029,11 @@
       const ficha = getMyActiveFicha();
       closeMobileBottomSheets();
       if (ficha) {
-        abrirModalNotas();
+        if (esDuenioDeFicha(ficha)) {
+          openEditFichaModal(ficha);
+        } else {
+          openFichaNotasModal(ficha);
+        }
       } else {
         openTabInRightPanel('tab-fichas');
       }
@@ -1222,7 +1226,11 @@
       if (selectedFichasIds && selectedFichasIds[0]) {
         const ficha = state.fichas.find(f => f.id === selectedFichasIds[0]);
         if (ficha) {
-          abrirModalNotas();
+          if (esDuenioDeFicha(ficha)) {
+            openEditFichaModal(ficha);
+          } else {
+            openFichaNotasModal(ficha);
+          }
         }
       }
     });
@@ -5615,6 +5623,77 @@
     });
   }
 
+  function openFichaNotasModal(ficha) {
+    if (!ficha) return;
+    const tipoStr = (ficha.tipo || 'jugador').toLowerCase().trim();
+    const isMonster = tipoStr === 'monstruo' || tipoStr === 'npc';
+    const isPlayerView = !state.usuario?.esDM;
+    const visibility = getFichaVisibility(ficha);
+    const displayName = (isMonster && isPlayerView && !visibility.nombre) ? 'Desconocido' : ficha.nombre;
+    const avatarSrc = (isMonster && isPlayerView && !visibility.imagen) ? 'https://via.placeholder.com/48?text=?' : (ficha.imagen || 'https://via.placeholder.com/48?text=Avatar');
+
+    dom.enlargedGifImg.src = avatarSrc;
+    if (dom.enlargedImgTitle) {
+      dom.enlargedImgTitle.textContent = displayName;
+    }
+    if (dom.enlargedImgNotas) {
+      const showNotas = state.usuario?.esDM || !isMonster || visibility.notas;
+      if (showNotas && ficha.notas && ficha.notas.trim() !== '') {
+        dom.enlargedImgNotas.textContent = ficha.notas;
+        dom.enlargedImgNotas.style.display = 'block';
+      } else {
+        dom.enlargedImgNotas.style.display = 'none';
+        dom.enlargedImgNotas.textContent = '';
+      }
+    }
+    openModal(dom.modalGifView);
+  }
+
+  function openEditFichaModal(ficha) {
+    if (!ficha) return;
+    document.getElementById('ficha-id').value = ficha.id;
+    document.getElementById('ficha-nombre').value = ficha.nombre || '';
+    const tipoNorm = (ficha.tipo || 'jugador').toLowerCase().trim();
+    document.getElementById('ficha-tipo').value = ['jugador', 'npc', 'monstruo'].includes(tipoNorm) ? tipoNorm : 'jugador';
+    populateFichaOwnerSelect(ficha.jugador_id);
+    if (dom.fichaImgFile) dom.fichaImgFile.value = '';
+    if (dom.fichaImagenUrl) {
+      dom.fichaImagenUrl.value = (ficha.imagen && !ficha.imagen.startsWith('data:')) ? ficha.imagen : '';
+    }
+    dom.fichaImgPreview.src = ficha.imagen || 'https://via.placeholder.com/100?text=Avatar';
+    document.getElementById('ficha-fue').value = ficha.fuerza ?? 10;
+    document.getElementById('ficha-des').value = ficha.destreza ?? 10;
+    document.getElementById('ficha-con').value = ficha.constitucion ?? 10;
+    document.getElementById('ficha-int').value = ficha.inteligencia ?? 10;
+    document.getElementById('ficha-sab').value = ficha.sabiduria ?? 10;
+    document.getElementById('ficha-car').value = ficha.carisma ?? 10;
+    document.getElementById('ficha-hp-act').value = ficha.hp_actual ?? 10;
+    document.getElementById('ficha-hp-max').value = ficha.hp_maximo ?? 10;
+    document.getElementById('ficha-ac').value = ficha.ac ?? 10;
+    document.getElementById('ficha-vel').value = ficha.velocidad ?? 30;
+    document.getElementById('ficha-ini').value = ficha.iniciativa ?? 0;
+    document.getElementById('ficha-nivel').value = ficha.nivel ?? 1;
+    document.getElementById('ficha-altura').value = ficha.altura ?? 2;
+    const tVal = (ficha.tamanio_base || 'mediano').toLowerCase();
+    document.getElementById('ficha-tamanio').value = (tVal === 'supergargantura') ? 'supergargantua' : ((tVal === 'ultra gargantua' || tVal === 'ultra-gargantua' || tVal === 'ultragargantura') ? 'ultragargantua' : tVal);
+    if (document.getElementById('ficha-color-aro')) document.getElementById('ficha-color-aro').value = ficha.color_aro || '#c9a84c';
+    document.getElementById('ficha-notas').value = ficha.notas || '';
+
+    dom.modalFichaTitle.textContent = 'Editar Ficha: ' + ficha.nombre;
+
+    const fichaTipo = document.getElementById('ficha-tipo');
+    Array.from(fichaTipo.options).forEach(opt => {
+      if (!state.usuario?.esDM && opt.value !== 'jugador') {
+        opt.style.display = 'none';
+      } else {
+        opt.style.display = '';
+      }
+    });
+
+    updateAllFichaStatMods(false);
+    openModal(dom.modalFicha);
+  }
+
   let renderFichasRaf = false;
   function renderFichasList() {
     if (renderFichasRaf) return;
@@ -5632,8 +5711,8 @@
 
     const escenaActualId = getEscenaActual()?.id;
     let listToRender = [...(state.fichas || [])].filter(f => {
-      const tipo = (f.tipo || 'jugador').toLowerCase();
-      if (tipo === 'jugador') return true;
+      const tipo = (f.tipo || 'jugador').toLowerCase().trim();
+      if (!tipo || tipo === 'jugador' || tipo === 'pj' || tipo === 'personaje') return true;
       if (!escenaActualId) return true;
       return String(f.escena_id) === String(escenaActualId);
     });
@@ -5659,8 +5738,9 @@
       const card = document.createElement('div');
       card.className = `ficha-card ${selectedFichasIds.includes(ficha.id) ? 'selected' : ''} ${ficha.oculto ? 'ficha-oculta' : ''}`;
 
-      const tipoStr = (ficha.tipo || 'jugador').toLowerCase();
+      const tipoStr = (ficha.tipo || 'jugador').toLowerCase().trim();
       const isMonster = tipoStr === 'monstruo' || tipoStr === 'npc';
+      const esPJ = !tipoStr || tipoStr === 'jugador' || tipoStr === 'pj' || tipoStr === 'personaje';
       const isPlayerView = !state.usuario?.esDM;
       const visibility = getFichaVisibility(ficha);
 
@@ -5686,7 +5766,7 @@
       const esPropietario = esDuenioDeFicha(ficha);
       const ocultoBadge = (state.usuario?.esDM && ficha.oculto) ? `<span style="background:#555; color:#f87171; font-size:0.75rem; padding:2px 6px; border-radius:4px; margin-left:6px;"><i class="fa-solid fa-eye-slash"></i> Oculto</span>` : '';
 
-      const showNotas = state.usuario.esDM || !isMonster || visibility.notas;
+      const showNotas = state.usuario?.esDM || !isMonster || visibility.notas;
       const tieneNotasVisibles = showNotas && !!(ficha.notas && ficha.notas.trim() !== '');
 
       const isCombatActive = Boolean(state.combate?.activo);
@@ -5712,10 +5792,10 @@
           ${(!state.usuario?.esDM && esPJ && ficha.jugador_id !== state.usuario?.id) ? '<button class="btn btn-sm btn-gold btn-claim-character" title="Vincular este personaje a mi usuario"><i class="fa-solid fa-user-check"></i> Mi Personaje</button>' : ''}
           ${tieneNotasVisibles ? `<button class="btn btn-sm btn-secondary btn-ver-notas" title="Ver rasgos, hechizos y notas"><i class="fa-solid fa-scroll gold-text"></i> Notas</button>` : ''}
           ${esPropietario ? `<button class="btn btn-sm ${ficha.gigante ? 'btn-gold' : 'btn-secondary'} btn-gigante" title="${ficha.gigante ? 'Volver a tamaño normal' : 'Aumentar a tamaño gigante'}"><i class="fa-solid fa-up-right-and-down-left-from-center"></i> ${ficha.gigante ? 'Normal' : 'Gigante'}</button>` : ''}
-          ${state.usuario.esDM ? `<button class="btn btn-sm ${ficha.oculto ? 'btn-warning' : 'btn-secondary'} btn-toggle-oculto" title="${ficha.oculto ? 'Mostrar en mapa a jugadores' : 'Ocultar en mapa a jugadores'}"><i class="fa-solid ${ficha.oculto ? 'fa-eye' : 'fa-eye-slash'}"></i> ${ficha.oculto ? 'Mostrar' : 'Ocultar'}</button>` : ''}
-          ${state.usuario.esDM && isMonster ? `<button class="btn btn-sm btn-primary btn-revelar-menu" title="Configurar visibilidad de datos para jugadores"><i class="fa-solid fa-eye"></i> Visibilidad</button>` : ''}
+          ${state.usuario?.esDM ? `<button class="btn btn-sm ${ficha.oculto ? 'btn-warning' : 'btn-secondary'} btn-toggle-oculto" title="${ficha.oculto ? 'Mostrar en mapa a jugadores' : 'Ocultar en mapa a jugadores'}"><i class="fa-solid ${ficha.oculto ? 'fa-eye' : 'fa-eye-slash'}"></i> ${ficha.oculto ? 'Mostrar' : 'Ocultar'}</button>` : ''}
+          ${state.usuario?.esDM && isMonster ? `<button class="btn btn-sm btn-primary btn-revelar-menu" title="Configurar visibilidad de datos para jugadores"><i class="fa-solid fa-eye"></i> Visibilidad</button>` : ''}
           ${esPropietario ? '<button class="btn btn-sm btn-primary btn-edit-ficha" title="Editar ficha"><i class="fa-solid fa-pen"></i> Editar</button>' : ''}
-          ${(state.usuario.esDM || esPropietario) ? '<button class="btn btn-sm btn-danger btn-del-ficha" title="Eliminar ficha"><i class="fa-solid fa-trash"></i></button>' : ''}
+          ${(state.usuario?.esDM || esPropietario) ? '<button class="btn btn-sm btn-danger btn-del-ficha" title="Eliminar ficha"><i class="fa-solid fa-trash"></i></button>' : ''}
         </div>
       `;
 
@@ -5767,30 +5847,12 @@
         });
       });
 
-      function abrirModalNotas() {
-        dom.enlargedGifImg.src = avatarSrc;
-        if (dom.enlargedImgTitle) {
-          dom.enlargedImgTitle.textContent = displayName;
-        }
-        if (dom.enlargedImgNotas) {
-          const showNotas = state.usuario.esDM || !isMonster || visibility.notas;
-          if (showNotas && ficha.notas && ficha.notas.trim() !== '') {
-            dom.enlargedImgNotas.textContent = ficha.notas;
-            dom.enlargedImgNotas.style.display = 'block';
-          } else {
-            dom.enlargedImgNotas.style.display = 'none';
-            dom.enlargedImgNotas.textContent = '';
-          }
-        }
-        openModal(dom.modalGifView);
-      }
-
       const avatarImg = card.querySelector('.ficha-avatar');
       if (avatarImg) {
-        avatarImg.addEventListener('click', abrirModalNotas);
+        avatarImg.addEventListener('click', () => openFichaNotasModal(ficha));
       }
 
-      card.querySelector('.btn-ver-notas')?.addEventListener('click', abrirModalNotas);
+      card.querySelector('.btn-ver-notas')?.addEventListener('click', () => openFichaNotasModal(ficha));
 
       card.querySelector('.btn-claim-character')?.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -5810,52 +5872,17 @@
         });
 
         card.querySelector('.btn-edit-ficha')?.addEventListener('click', () => {
-          document.getElementById('ficha-id').value = ficha.id;
-          document.getElementById('ficha-nombre').value = ficha.nombre;
-          document.getElementById('ficha-tipo').value = ficha.tipo;
-          populateFichaOwnerSelect(ficha.jugador_id);
-          dom.fichaImgPreview.src = ficha.imagen || 'https://via.placeholder.com/100?text=Avatar';
-          document.getElementById('ficha-fue').value = ficha.fuerza ?? 10;
-          document.getElementById('ficha-des').value = ficha.destreza ?? 10;
-          document.getElementById('ficha-con').value = ficha.constitucion ?? 10;
-          document.getElementById('ficha-int').value = ficha.inteligencia ?? 10;
-          document.getElementById('ficha-sab').value = ficha.sabiduria ?? 10;
-          document.getElementById('ficha-car').value = ficha.carisma ?? 10;
-          document.getElementById('ficha-hp-act').value = ficha.hp_actual ?? 10;
-          document.getElementById('ficha-hp-max').value = ficha.hp_maximo ?? 10;
-          document.getElementById('ficha-ac').value = ficha.ac ?? 10;
-          document.getElementById('ficha-vel').value = ficha.velocidad ?? 30;
-          document.getElementById('ficha-ini').value = ficha.iniciativa ?? 0;
-          document.getElementById('ficha-nivel').value = ficha.nivel ?? 1;
-          document.getElementById('ficha-altura').value = ficha.altura ?? 2;
-          const tVal = (ficha.tamanio_base || 'mediano').toLowerCase();
-          document.getElementById('ficha-tamanio').value = (tVal === 'supergargantura') ? 'supergargantua' : ((tVal === 'ultra gargantua' || tVal === 'ultra-gargantua' || tVal === 'ultragargantura') ? 'ultragargantua' : tVal);
-          if (document.getElementById('ficha-color-aro')) document.getElementById('ficha-color-aro').value = ficha.color_aro || '#c9a84c';
-          document.getElementById('ficha-notas').value = ficha.notas || '';
-
-          dom.modalFichaTitle.textContent = 'Editar Ficha: ' + ficha.nombre;
-
-          const fichaTipo = document.getElementById('ficha-tipo');
-          Array.from(fichaTipo.options).forEach(opt => {
-            if (!state.usuario.esDM && opt.value !== 'jugador') {
-              opt.style.display = 'none';
-            } else {
-              opt.style.display = '';
-            }
-          });
-
-          updateAllFichaStatMods(false);
-          openModal(dom.modalFicha);
+          openEditFichaModal(ficha);
         });
       }
 
-      if (state.usuario.esDM && isMonster) {
+      if (state.usuario?.esDM && isMonster) {
         card.querySelector('.btn-revelar-menu')?.addEventListener('click', () => {
           abrirMenuRevelado(ficha);
         });
       }
 
-      if (state.usuario.esDM || esPropietario) {
+      if (state.usuario?.esDM || esPropietario) {
         card.querySelector('.btn-del-ficha')?.addEventListener('click', () => {
           if (confirm(`¿Eliminar la ficha de ${ficha.nombre}?`)) {
             socket?.emit('eliminar_ficha', { partidaId: state.partida.id, fichaId: ficha.id });
