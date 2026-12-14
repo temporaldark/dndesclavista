@@ -6,6 +6,10 @@
 (function () {
   'use strict';
 
+  const DEFAULT_AVATAR_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%231e2433'/%3E%3Ccircle cx='32' cy='24' r='12' fill='%23c9a84c'/%3E%3Cpath d='M14 54c0-10 8-16 18-16s18 6 18 16' fill='%23c9a84c'/%3E%3C/svg%3E";
+  const UNKNOWN_AVATAR_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%231a1a2e'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='32' fill='%23c9a84c'%3E%3F%3C/text%3E%3C/svg%3E";
+  const MONSTER_AVATAR_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%2323192d'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34'%3E%F0%9F%90%B2%3C/text%3E%3C/svg%3E";
+
   // --- ESTADO GLOBAL CLIENTE ---
   let socket = null;
   let dom = {};
@@ -879,7 +883,7 @@
     const hpActual = ficha.hp_actual ?? 10;
     const hpMax = Math.max(1, ficha.hp_maximo ?? 10);
     const hpPct = Math.max(0, Math.min(100, Math.round((hpActual / hpMax) * 100)));
-    const avatarSrc = ficha.imagen || 'https://via.placeholder.com/60?text=PJ';
+    const avatarSrc = ficha.imagen || DEFAULT_AVATAR_SVG;
     const acVal = ficha.ac ?? 10;
     const speedVal = ficha.velocidad || 30;
     const destreza = ficha.destreza || 10;
@@ -1107,7 +1111,7 @@
     if (!ficha || !dom.mobileTokenActionBar) return;
     if (window.innerWidth > 900) return; // Solo en pantallas táctiles / móviles
 
-    if (dom.mtTokenImg) dom.mtTokenImg.src = ficha.imagen || 'https://via.placeholder.com/40';
+    if (dom.mtTokenImg) dom.mtTokenImg.src = ficha.imagen || DEFAULT_AVATAR_SVG;
     if (dom.mtTokenName) dom.mtTokenName.textContent = ficha.nombre || 'Personaje';
     if (dom.mtTokenHp) dom.mtTokenHp.textContent = `${ficha.hp_actual ?? 10}/${ficha.hp_maximo ?? 10} HP`;
 
@@ -1392,7 +1396,7 @@
     }
 
     if (!config || !config.global) {
-      config = { global: { imagen: false, nombre: false, hp: false, barra_hp: false, ac: false, notas: false }, jugadores: {} };
+      config = { global: { imagen: true, nombre: false, hp: false, barra_hp: false, ac: false, notas: false }, jugadores: {} };
     }
 
     const userId = state.usuario.id;
@@ -2913,8 +2917,10 @@
     window.addEventListener('mousemove', handleWindowMouseMove);
     window.addEventListener('mouseup', handleWindowMouseUp);
 
-    // Paneo con botón central (1), botón derecho (2), barra espaciadora o herramienta 'pan'
-    if (e.button === 1 || e.button === 2 || isSpacePressed || activeTool === 'pan') {
+    let clickedFicha = null;
+
+    // Paneo con botón central (1), barra espaciadora o herramienta 'pan'
+    if (e.button === 1 || isSpacePressed || activeTool === 'pan') {
       if (e.preventDefault) e.preventDefault();
       selectedFigureId = null;
       selectedPropId = null;
@@ -2922,6 +2928,11 @@
       isPanning = true;
       panStart = { x: e.clientX - viewport.panX, y: e.clientY - viewport.panY };
       if (canvas) canvas.style.cursor = 'grabbing';
+      return;
+    }
+
+    // Ignorar clic derecho para no mover la cámara con él
+    if (e.button === 2) {
       return;
     }
 
@@ -2979,7 +2990,7 @@
         }
       }
 
-      const clickedFicha = candidataControlable || candidataGeneral;
+      clickedFicha = candidataControlable || candidataGeneral;
 
       if (clickedFicha) {
         const esDuenio = esDuenioDeFicha(clickedFicha);
@@ -3443,16 +3454,7 @@
       const midX = (t0.clientX + t1.clientX) / 2;
       const midY = (t0.clientY + t1.clientY) / 2;
 
-      // 1. Paneo con dos dedos
-      if (touchLastPan) {
-        const dx = midX - touchLastPan.x;
-        const dy = midY - touchLastPan.y;
-        viewport.panX += dx;
-        viewport.panY += dy;
-        touchLastPan = { x: midX, y: midY };
-      }
-
-      // 2. Pellizco / Pinch Zoom
+      // Pellizco / Pinch Zoom (el paneo en celular es únicamente con 1 dedo)
       const dist = Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
       if (touchStartDist > 0 && Math.abs(dist - touchStartDist) > 1) {
         const factor = dist / touchStartDist;
@@ -3476,7 +3478,7 @@
       touchMovedBeyondSlop = false;
       panStart.x = touch.clientX - viewport.panX;
       panStart.y = touch.clientY - viewport.panY;
-      if (activeTool === 'pan') {
+      if (activeTool === 'pan' || activeTool === 'move') {
         isPanning = true;
       }
     } else if (e.touches.length === 0) {
@@ -4190,7 +4192,7 @@
     dom.btnOpenCreateFicha?.addEventListener('click', () => {
       dom.formFicha.reset();
       document.getElementById('ficha-id').value = '';
-      dom.fichaImgPreview.src = 'https://via.placeholder.com/100?text=Avatar';
+      dom.fichaImgPreview.src = DEFAULT_AVATAR_SVG;
       dom.modalFichaTitle.textContent = 'Crear Nueva Ficha de Personaje';
       populateFichaOwnerSelect('');
 
@@ -5630,7 +5632,7 @@
     const isPlayerView = !state.usuario?.esDM;
     const visibility = getFichaVisibility(ficha);
     const displayName = (isMonster && isPlayerView && !visibility.nombre) ? 'Desconocido' : ficha.nombre;
-    const avatarSrc = (isMonster && isPlayerView && !visibility.imagen) ? 'https://via.placeholder.com/48?text=?' : (ficha.imagen || 'https://via.placeholder.com/48?text=Avatar');
+    const avatarSrc = (isMonster && isPlayerView && !visibility.imagen) ? UNKNOWN_AVATAR_SVG : (ficha.imagen || DEFAULT_AVATAR_SVG);
 
     dom.enlargedGifImg.src = avatarSrc;
     if (dom.enlargedImgTitle) {
@@ -5660,7 +5662,7 @@
     if (dom.fichaImagenUrl) {
       dom.fichaImagenUrl.value = (ficha.imagen && !ficha.imagen.startsWith('data:')) ? ficha.imagen : '';
     }
-    dom.fichaImgPreview.src = ficha.imagen || 'https://via.placeholder.com/100?text=Avatar';
+    dom.fichaImgPreview.src = ficha.imagen || DEFAULT_AVATAR_SVG;
     document.getElementById('ficha-fue').value = ficha.fuerza ?? 10;
     document.getElementById('ficha-des').value = ficha.destreza ?? 10;
     document.getElementById('ficha-con').value = ficha.constitucion ?? 10;
@@ -5749,7 +5751,7 @@
       const hpText = (isMonster && isPlayerView && !visibility.hp) ? null : `${ficha.hp_actual}/${ficha.hp_maximo}`;
       const acText = (isMonster && isPlayerView && !visibility.ac) ? null : ficha.ac;
       const iniText = ficha.iniciativa || 0;
-      const avatarSrc = (isMonster && isPlayerView && !visibility.imagen) ? 'https://via.placeholder.com/48?text=?' : (ficha.imagen || 'https://via.placeholder.com/48?text=Avatar');
+      const avatarSrc = (isMonster && isPlayerView && !visibility.imagen) ? UNKNOWN_AVATAR_SVG : (ficha.imagen || DEFAULT_AVATAR_SVG);
 
       const subParts = [tipoStr.toUpperCase()];
       if (hpText !== null) subParts.push(`HP: ${hpText}`);
@@ -5777,7 +5779,7 @@
 
       card.innerHTML = `
         <div class="ficha-card-header">
-          <img src="${avatarSrc}" class="ficha-avatar" style="cursor: pointer;" title="Haz clic para ampliar">
+          <img src="${avatarSrc}" class="ficha-avatar" style="cursor: pointer;" title="Haz clic para ampliar" onerror="this.onerror=null;this.src='${DEFAULT_AVATAR_SVG}';">
           <div class="ficha-info">
             <div class="ficha-name">${displayName} ${ocultoBadge}</div>
             <div class="ficha-sub">${subInfoText}</div>
@@ -5789,7 +5791,6 @@
           <button class="btn btn-sm btn-secondary btn-center-ficha" title="Centrar cámara en esta ficha"><i class="fa-solid fa-crosshairs"></i></button>
           <button class="btn btn-sm btn-secondary btn-manage-effects" title="Gestionar Estados y Efectos [ALPHA]"><i class="fa-solid fa-sparkles gold-text"></i> Estados</button>
           ${btnAddCombatHtml}
-          ${(!state.usuario?.esDM && esPJ && ficha.jugador_id !== state.usuario?.id) ? '<button class="btn btn-sm btn-gold btn-claim-character" title="Vincular este personaje a mi usuario"><i class="fa-solid fa-user-check"></i> Mi Personaje</button>' : ''}
           ${tieneNotasVisibles ? `<button class="btn btn-sm btn-secondary btn-ver-notas" title="Ver rasgos, hechizos y notas"><i class="fa-solid fa-scroll gold-text"></i> Notas</button>` : ''}
           ${esPropietario ? `<button class="btn btn-sm ${ficha.gigante ? 'btn-gold' : 'btn-secondary'} btn-gigante" title="${ficha.gigante ? 'Volver a tamaño normal' : 'Aumentar a tamaño gigante'}"><i class="fa-solid fa-up-right-and-down-left-from-center"></i> ${ficha.gigante ? 'Normal' : 'Gigante'}</button>` : ''}
           ${state.usuario?.esDM ? `<button class="btn btn-sm ${ficha.oculto ? 'btn-warning' : 'btn-secondary'} btn-toggle-oculto" title="${ficha.oculto ? 'Mostrar en mapa a jugadores' : 'Ocultar en mapa a jugadores'}"><i class="fa-solid ${ficha.oculto ? 'fa-eye' : 'fa-eye-slash'}"></i> ${ficha.oculto ? 'Mostrar' : 'Ocultar'}</button>` : ''}
@@ -5853,14 +5854,6 @@
       }
 
       card.querySelector('.btn-ver-notas')?.addEventListener('click', () => openFichaNotasModal(ficha));
-
-      card.querySelector('.btn-claim-character')?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        socket?.emit('reclamar_ficha', { partidaId: state.partida.id, fichaId: ficha.id });
-        ficha.jugador_id = state.usuario.id;
-        showToast(`🛡️ ¡${ficha.nombre} vinculado a ${state.usuario.nombre || 'ti'}!`, 'gold');
-        renderFichasList();
-      });
 
       card.querySelector('.btn-toggle-oculto')?.addEventListener('click', () => {
         socket?.emit('toggle_oculto', { partidaId: state.partida.id, fichaId: ficha.id });
@@ -6668,7 +6661,7 @@
     }
 
     const defaultRevelado = JSON.stringify({
-      global: { imagen: false, nombre: false, hp: false, ac: false, notas: false },
+      global: { imagen: true, nombre: false, hp: false, ac: false, notas: false },
       jugadores: {}
     });
 
@@ -6707,7 +6700,7 @@
     inspectingTemplateData = d;
 
     if (dom.templateDetailAvatar) {
-      dom.templateDetailAvatar.src = d.imagen || 'https://via.placeholder.com/64?text=🐲';
+      dom.templateDetailAvatar.src = d.imagen || MONSTER_AVATAR_SVG;
       dom.templateDetailAvatar.style.borderColor = d.color_aro || 'var(--gold-primary)';
     }
     if (dom.templateDetailName) dom.templateDetailName.textContent = g.nombre;
@@ -6829,7 +6822,7 @@
       card.className = 'template-card';
       card.dataset.id = g.id;
 
-      const avatarSrc = d.imagen || 'https://via.placeholder.com/48?text=🐲';
+      const avatarSrc = d.imagen || MONSTER_AVATAR_SVG;
       const aroColor = d.color_aro || 'var(--gold-primary)';
       const tipo = (d.tipo || 'monstruo').toLowerCase();
       const tipoTag = tipo === 'monstruo' ? 'tag-monster' : tipo === 'npc' ? 'tag-npc' : 'tag-player';

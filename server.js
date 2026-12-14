@@ -56,6 +56,7 @@ if (compression) {
 
 app.use(cors());
 app.use(express.json({ limit: '100mb' }));
+app.get('/favicon.ico', (req, res) => res.status(204).end());
 
 // 2. Servir archivos estáticos con ETag y encabezados de caché eficientes
 app.use(express.static(path.join(__dirname, 'public'), {
@@ -1338,7 +1339,7 @@ io.on('connection', (socket) => {
       const ownerId = jugador_id || jugadorId || (socket.data?.esDM ? (jugador_id || null) : socket.data?.usuarioId);
 
       const defaultRevelado = JSON.stringify({
-        global: { imagen: false, nombre: false, hp: false, ac: false, notas: false },
+        global: { imagen: true, nombre: false, hp: false, ac: false, notas: false },
         jugadores: {}
       });
 
@@ -1650,11 +1651,30 @@ io.on('connection', (socket) => {
   // Toggle Ocultar Ficha (DM)
   socket.on('toggle_oculto', async ({ partidaId, fichaId }) => {
     try {
-      const ficha = await dbGet(`SELECT oculto FROM fichas WHERE id = ?`, [fichaId]);
+      const ficha = await dbGet(`SELECT oculto, revelado FROM fichas WHERE id = ?`, [fichaId]);
       if (ficha) {
         const nuevoEstado = ficha.oculto ? 0 : 1;
         await dbRun(`UPDATE fichas SET oculto = ? WHERE id = ?`, [nuevoEstado, fichaId]);
         io.to(partidaId).emit('oculto_toggled', { fichaId, oculto: nuevoEstado });
+
+        // Al desocultar (mostrar) un NPC/monstruo, asegurar que su imagen sea visible para jugadores
+        if (nuevoEstado === 0) {
+          let revConfig;
+          try {
+            revConfig = JSON.parse(ficha.revelado);
+          } catch (_) {
+            revConfig = null;
+          }
+          if (!revConfig || !revConfig.global) {
+            revConfig = { global: { imagen: true, nombre: false, hp: false, ac: false, notas: false }, jugadores: {} };
+          } else if (revConfig.global.imagen === false) {
+            revConfig.global.imagen = true;
+          }
+          const revStr = JSON.stringify(revConfig);
+          await dbRun(`UPDATE fichas SET revelado = ? WHERE id = ?`, [revStr, fichaId]);
+          io.to(partidaId).emit('revelado_toggled', { fichaId, revelado: revStr });
+        }
+
         scheduleAutoSave(partidaId);
       }
     } catch (err) {
@@ -1682,17 +1702,8 @@ io.on('connection', (socket) => {
       const ficha = await dbGet(`SELECT * FROM fichas WHERE id = ?`, [fichaId]);
       if (!ficha) return;
 
-      const esDM = socket.data?.esDM;
-      const usuarioId = (socket.data?.usuarioId || '').toLowerCase().trim();
-      const nombreUsuario = (socket.data?.nombreUsuario || '').toLowerCase().trim();
-      const fJugadorId = (ficha.jugador_id || '').toLowerCase().trim();
-
-      // Permitir eliminación si el usuario es DM o dueño asignado de la ficha
-      const esDuenio = esDM ||
-        (fJugadorId && (fJugadorId === usuarioId || fJugadorId === nombreUsuario || fJugadorId === 'usr_' + nombreUsuario.replace(/[^a-z0-9]/g, '_'))) ||
-        (ficha.nombre && ficha.nombre.toLowerCase().trim() === nombreUsuario);
-
-      if (!esDuenio) {
+      // Permitir eliminación si el usuario es DM o puede controlar/poseer la ficha
+      if (!socket.data?.esDM && !puedeMoverFicha(socket, ficha)) {
         console.warn(`[Seguridad] Usuario '${socket.data?.nombreUsuario}' no autorizado para eliminar ficha '${ficha.nombre}'`);
         return;
       }
