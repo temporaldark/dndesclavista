@@ -9,6 +9,12 @@
   const DEFAULT_AVATAR_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%231e2433'/%3E%3Ccircle cx='32' cy='24' r='12' fill='%23c9a84c'/%3E%3Cpath d='M14 54c0-10 8-16 18-16s18 6 18 16' fill='%23c9a84c'/%3E%3C/svg%3E";
   const UNKNOWN_AVATAR_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%231a1a2e'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='32' fill='%23c9a84c'%3E%3F%3C/text%3E%3C/svg%3E";
   const MONSTER_AVATAR_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%2323192d'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34'%3E%F0%9F%90%B2%3C/text%3E%3C/svg%3E";
+  const failedImageUrls = new Set();
+
+  function getSafeAvatarSrc(url, fallback = DEFAULT_AVATAR_SVG) {
+    if (!url || failedImageUrls.has(url)) return fallback;
+    return url;
+  }
 
   // --- ESTADO GLOBAL CLIENTE ---
   let socket = null;
@@ -2583,10 +2589,11 @@
         let img = tokenImagesCache[ficha.imagen];
         if (!img) {
           img = new Image();
+          img.referrerPolicy = 'no-referrer';
           img.src = ficha.imagen;
           tokenImagesCache[ficha.imagen] = img;
           img.onload = () => markDirty();
-          img.onerror = () => { img._failed = true; markDirty(); };
+          img.onerror = () => { img._failed = true; failedImageUrls.add(ficha.imagen); markDirty(); };
         }
         if (img.complete && img.naturalWidth > 0 && !img._failed) {
           ctx.drawImage(img, px, py, tokenWidth, tokenHeight);
@@ -5632,7 +5639,7 @@
     const isPlayerView = !state.usuario?.esDM;
     const visibility = getFichaVisibility(ficha);
     const displayName = (isMonster && isPlayerView && !visibility.nombre) ? 'Desconocido' : ficha.nombre;
-    const avatarSrc = (isMonster && isPlayerView && !visibility.imagen) ? UNKNOWN_AVATAR_SVG : (ficha.imagen || DEFAULT_AVATAR_SVG);
+    const avatarSrc = (isMonster && isPlayerView && !visibility.imagen) ? UNKNOWN_AVATAR_SVG : getSafeAvatarSrc(ficha.imagen, DEFAULT_AVATAR_SVG);
 
     dom.enlargedGifImg.src = avatarSrc;
     if (dom.enlargedImgTitle) {
@@ -5751,7 +5758,7 @@
       const hpText = (isMonster && isPlayerView && !visibility.hp) ? null : `${ficha.hp_actual}/${ficha.hp_maximo}`;
       const acText = (isMonster && isPlayerView && !visibility.ac) ? null : ficha.ac;
       const iniText = ficha.iniciativa || 0;
-      const avatarSrc = (isMonster && isPlayerView && !visibility.imagen) ? UNKNOWN_AVATAR_SVG : (ficha.imagen || DEFAULT_AVATAR_SVG);
+      const avatarSrc = (isMonster && isPlayerView && !visibility.imagen) ? UNKNOWN_AVATAR_SVG : getSafeAvatarSrc(ficha.imagen, DEFAULT_AVATAR_SVG);
 
       const subParts = [tipoStr.toUpperCase()];
       if (hpText !== null) subParts.push(`HP: ${hpText}`);
@@ -5779,7 +5786,7 @@
 
       card.innerHTML = `
         <div class="ficha-card-header">
-          <img src="${avatarSrc}" class="ficha-avatar" style="cursor: pointer;" title="Haz clic para ampliar" onerror="this.onerror=null;this.src='${DEFAULT_AVATAR_SVG}';">
+          <img src="${avatarSrc}" referrerpolicy="no-referrer" class="ficha-avatar" style="cursor: pointer;" title="Haz clic para ampliar">
           <div class="ficha-info">
             <div class="ficha-name">${displayName} ${ocultoBadge}</div>
             <div class="ficha-sub">${subInfoText}</div>
@@ -5850,6 +5857,10 @@
 
       const avatarImg = card.querySelector('.ficha-avatar');
       if (avatarImg) {
+        avatarImg.addEventListener('error', () => {
+          if (ficha.imagen) failedImageUrls.add(ficha.imagen);
+          avatarImg.src = DEFAULT_AVATAR_SVG;
+        }, { once: true });
         avatarImg.addEventListener('click', () => openFichaNotasModal(ficha));
       }
 
