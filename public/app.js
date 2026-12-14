@@ -13,7 +13,11 @@
 
   function getSafeAvatarSrc(url, fallback = DEFAULT_AVATAR_SVG) {
     if (!url || failedImageUrls.has(url)) return fallback;
-    return url;
+    const trimmed = String(url).trim();
+    if (!trimmed || trimmed === 'null' || trimmed === 'undefined' || trimmed.includes('via.placeholder.com')) {
+      return fallback;
+    }
+    return trimmed;
   }
 
   // --- ESTADO GLOBAL CLIENTE ---

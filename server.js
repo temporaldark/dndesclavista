@@ -83,6 +83,12 @@ app.use('/uploads', express.static(uploadsDir, {
     res.set('Cache-Control', 'public, max-age=604800, must-revalidate');
   }
 }));
+// Evitar 404 en consola si una imagen subida ya no existe en disco
+app.use('/uploads', (req, res) => {
+  res.status(200).type('image/svg+xml').send(
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='32' fill='#1e2433'/><circle cx='32' cy='24' r='12' fill='#c9a84c'/><path d='M14 54c0-10 8-16 18-16s18 6 18 16' fill='#c9a84c'/></svg>"
+  );
+});
 
 // Helper para verificar y auto-sanear escenas cuyo mapa apunta a un archivo que ya no existe en disco ni en BD
 async function verificarMapaEscena(escena) {
