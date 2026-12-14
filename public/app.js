@@ -2659,19 +2659,21 @@
             alpha: ficha.hp_actual <= 0 ? 0.4 : (ficha.oculto ? 0.45 : 1)
           });
         }
-        let img = tokenImagesCache[ficha.imagen];
-        if (!img) {
-          img = new Image();
-          img.referrerPolicy = 'no-referrer';
-          img.src = ficha.imagen;
-          tokenImagesCache[ficha.imagen] = img;
-          img.onload = () => markDirty();
-          img.onerror = () => { img._failed = true; failedImageUrls.add(ficha.imagen); markDirty(); };
-        }
-        if (img.complete && img.naturalWidth > 0 && !img._failed) {
-          ctx.drawImage(img, px, py, tokenWidth, tokenHeight);
-        } else {
-          drawFallbackToken(ctx, px, py, tokenWidth, tokenHeight, ficha);
+        if (!isGif) {
+          let img = tokenImagesCache[ficha.imagen];
+          if (!img) {
+            img = new Image();
+            img.referrerPolicy = 'no-referrer';
+            img.src = ficha.imagen;
+            tokenImagesCache[ficha.imagen] = img;
+            img.onload = () => markDirty();
+            img.onerror = () => { img._failed = true; failedImageUrls.add(ficha.imagen); markDirty(); };
+          }
+          if (img.complete && img.naturalWidth > 0 && !img._failed) {
+            ctx.drawImage(img, px, py, tokenWidth, tokenHeight);
+          } else {
+            drawFallbackToken(ctx, px, py, tokenWidth, tokenHeight, ficha);
+          }
         }
       } else {
         drawFallbackToken(ctx, px, py, tokenWidth, tokenHeight, ficha);
