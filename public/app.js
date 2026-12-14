@@ -2561,8 +2561,12 @@
 
       const tokenWidth = tileSize * scaleMult;
       const tokenHeight = tileSize * scaleMult;
-      const px = ficha.x * tileSize;
-      const py = ficha.y * tileSize;
+      const isActivelyDragged = isDraggingToken && selectedSet.has(ficha.id);
+      const drawGridX = isActivelyDragged ? (parseFloat(ficha.x) || 0) : Math.round(parseFloat(ficha.x) || 0);
+      const drawGridY = isActivelyDragged ? (parseFloat(ficha.y) || 0) : Math.round(parseFloat(ficha.y) || 0);
+      const cellOffset = scaleMult < 1 ? (tileSize - tokenWidth) / 2 : 0;
+      const px = drawGridX * tileSize + cellOffset;
+      const py = drawGridY * tileSize + cellOffset;
 
       ctx.save();
 
@@ -2951,8 +2955,8 @@
     if (mobileTapToMoveActive && selectedFichasIds && selectedFichasIds.length > 0) {
       const ficha = state.fichas.find(f => f.id === selectedFichasIds[0]);
       if (ficha && (state.usuario?.esDM || esDuenioDeFicha(ficha))) {
-        const targetX = Math.round(gridPos.x);
-        const targetY = Math.round(gridPos.y);
+        const targetX = Math.floor(gridPos.x);
+        const targetY = Math.floor(gridPos.y);
         ficha.x = targetX;
         ficha.y = targetY;
         socket?.emit('guardar_posicion_ficha', {
@@ -5222,8 +5226,10 @@
     });
     if (ficha && canvas) {
       const tileSize = getTileSize();
-      viewport.panX = canvas.width / 2 - (ficha.x * tileSize);
-      viewport.panY = canvas.height / 2 - (ficha.y * tileSize);
+      const mult = getFichaScaleMult(ficha);
+      const centerOffset = mult < 1 ? 0.5 : mult / 2;
+      viewport.panX = canvas.width / 2 - ((Math.round(parseFloat(ficha.x) || 0) + centerOffset) * tileSize);
+      viewport.panY = canvas.height / 2 - ((Math.round(parseFloat(ficha.y) || 0) + centerOffset) * tileSize);
       selectedFichasIds = [ficha.id];
       markDirty();
       if (window.innerWidth <= 900) {
@@ -5236,8 +5242,10 @@
     const ficha = (state.fichas || []).find(f => f.id === fichaId);
     if (ficha && canvas) {
       const tileSize = getTileSize();
-      viewport.panX = canvas.width / 2 - (ficha.x * tileSize);
-      viewport.panY = canvas.height / 2 - (ficha.y * tileSize);
+      const mult = getFichaScaleMult(ficha);
+      const centerOffset = mult < 1 ? 0.5 : mult / 2;
+      viewport.panX = canvas.width / 2 - ((Math.round(parseFloat(ficha.x) || 0) + centerOffset) * tileSize);
+      viewport.panY = canvas.height / 2 - ((Math.round(parseFloat(ficha.y) || 0) + centerOffset) * tileSize);
       selectedFichasIds = [ficha.id];
       markDirty();
       if (window.innerWidth <= 900) {
