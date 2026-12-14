@@ -7739,11 +7739,190 @@
     }
   }
 
+  // --- FICHAS EXTERNAS (CREADOR ROLL20) ---
+  const EXTERNAL_FICHAS_KEY = 'vtt_external_fichas_v1';
+
+  function getExternalFichas() {
+    try {
+      const raw = localStorage.getItem(EXTERNAL_FICHAS_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function updateExternalFichasCount() {
+    const list = getExternalFichas();
+    const badge = document.getElementById('external-fichas-count');
+    if (badge) badge.textContent = list.length;
+    const modalBadge = document.getElementById('modal-external-fichas-count');
+    if (modalBadge) modalBadge.textContent = `${list.length} ficha${list.length === 1 ? '' : 's'}`;
+  }
+
+  function summonExternalFicha(ext) {
+    const escena = getEscenaActual();
+    if (!state.partida?.id || !escena?.id) {
+      showToast('Entra primero a una partida para colocar tu ficha', 'error');
+      return;
+    }
+
+    let baseX = 5;
+    let baseY = 5;
+    if (canvas && viewport) {
+      const tileSize = getTileSize();
+      if (tileSize > 0) {
+        const visibleTileX = Math.round(((canvas.width / 2) - viewport.panX) / (viewport.zoom * tileSize));
+        const visibleTileY = Math.round(((canvas.height / 2) - viewport.panY) / (viewport.zoom * tileSize));
+        baseX = Math.max(0, visibleTileX);
+        baseY = Math.max(0, visibleTileY);
+      }
+    }
+
+    const tipoFinal = (!state.usuario?.esDM) ? 'jugador' : (ext.tipo || 'jugador');
+    const fichaData = {
+      nombre: ext.nombre || 'Personaje',
+      tipo: tipoFinal,
+      jugadorId: state.usuario?.esDM ? null : state.usuario?.id,
+      jugador_id: state.usuario?.esDM ? null : state.usuario?.id,
+      imagen: getSafeAvatarSrc(ext.imagen, DEFAULT_AVATAR_SVG),
+      fuerza: parseNumberSafe(ext.fuerza, 10),
+      destreza: parseNumberSafe(ext.destreza, 10),
+      constitucion: parseNumberSafe(ext.constitucion, 10),
+      inteligencia: parseNumberSafe(ext.inteligencia, 10),
+      sabiduria: parseNumberSafe(ext.sabiduria, 10),
+      carisma: parseNumberSafe(ext.carisma, 10),
+      hpActual: parseNumberSafe(ext.hp_actual, 10),
+      hpMaximo: parseNumberSafe(ext.hp_maximo, 10),
+      hp_actual: parseNumberSafe(ext.hp_actual, 10),
+      hp_maximo: parseNumberSafe(ext.hp_maximo, 10),
+      ac: parseNumberSafe(ext.ac, 10),
+      velocidad: parseNumberSafe(ext.velocidad, 30),
+      iniciativa: parseNumberSafe(ext.iniciativa, 0),
+      nivel: parseNumberSafe(ext.nivel, 1),
+      altura: parseNumberSafe(ext.altura, 1.75),
+      tamanioBase: ext.tamanio_base || 'mediano',
+      tamanio_base: ext.tamanio_base || 'mediano',
+      color_aro: ext.color_aro || '#c9a84c',
+      notas: ext.notas || '',
+      x: baseX,
+      y: baseY
+    };
+
+    socket?.emit('crear_ficha', {
+      partidaId: state.partida.id,
+      escenaId: escena.id,
+      fichaData
+    });
+
+    closeModal(document.getElementById('modal-external-fichas'));
+    showToast(`✨ "${fichaData.nombre}" colocada en la sesión`, 'success');
+  }
+
+  function renderExternalFichasModal() {
+    updateExternalFichasCount();
+    const grid = document.getElementById('external-fichas-modal-grid');
+    if (!grid) return;
+
+    const searchInput = document.getElementById('input-external-fichas-search');
+    const q = (searchInput?.value || '').toLowerCase().trim();
+    const list = getExternalFichas().filter(item => {
+      if (!q) return true;
+      return (item.nombre || '').toLowerCase().includes(q) ||
+        (item.clase || '').toLowerCase().includes(q) ||
+        (item.raza || '').toLowerCase().includes(q);
+    });
+
+    if (list.length === 0) {
+      grid.innerHTML = `
+        <div class="empty-state" style="grid-column: 1 / -1; text-align: center; padding: 30px 15px;">
+          <p style="margin-bottom: 12px;">No tienes fichas creadas en el Creador Roll20 todavía.</p>
+          <a href="fichas.html" target="_blank" rel="noopener" class="btn btn-gold" style="text-decoration: none;">
+            <i class="fa-solid fa-scroll"></i> Crear mi primera ficha
+          </a>
+        </div>
+      `;
+      return;
+    }
+
+    grid.innerHTML = '';
+    list.forEach(ext => {
+      const card = document.createElement('div');
+      card.className = 'gallery-card';
+      const avatarSrc = getSafeAvatarSrc(ext.imagen, DEFAULT_AVATAR_SVG);
+      const tipoLabel = (ext.tipo || 'jugador').toUpperCase();
+      const subtitle = [ext.clase, ext.raza].filter(Boolean).join(' • ') || tipoLabel;
+
+      card.innerHTML = `
+        <div class="gallery-card-header">
+          <img src="${avatarSrc}" referrerpolicy="no-referrer" class="gallery-avatar" alt="${ext.nombre || 'Ficha'}">
+          <div class="gallery-card-meta">
+            <div class="gallery-card-title"></div>
+            <div class="gallery-card-sub"></div>
+          </div>
+        </div>
+        <div class="gallery-card-stats">
+          <span>❤️ ${ext.hp_actual ?? 10}/${ext.hp_maximo ?? 10}</span>
+          <span>🛡️ CA ${ext.ac ?? 10}</span>
+          <span>⭐ Nv ${ext.nivel ?? 1}</span>
+        </div>
+        <div class="gallery-card-actions">
+          <button type="button" class="btn btn-sm btn-gold btn-summon-external" style="flex: 1;">
+            <i class="fa-solid fa-wand-sparkles"></i> Colocar en Sesión
+          </button>
+        </div>
+      `;
+      card.querySelector('.gallery-card-title').textContent = ext.nombre || 'Personaje';
+      card.querySelector('.gallery-card-sub').textContent = subtitle;
+      const imgEl = card.querySelector('.gallery-avatar');
+      imgEl.addEventListener('error', () => { imgEl.src = DEFAULT_AVATAR_SVG; }, { once: true });
+
+      card.querySelector('.btn-summon-external').addEventListener('click', () => {
+        summonExternalFicha(ext);
+      });
+
+      grid.appendChild(card);
+    });
+  }
+
+  function setupExternalFichasListeners() {
+    updateExternalFichasCount();
+
+    document.getElementById('btn-open-external-fichas')?.addEventListener('click', () => {
+      renderExternalFichasModal();
+      openModal(document.getElementById('modal-external-fichas'));
+    });
+
+    document.getElementById('mb-btn-open-external-fichas')?.addEventListener('click', () => {
+      closeMobileBottomSheets();
+      renderExternalFichasModal();
+      openModal(document.getElementById('modal-external-fichas'));
+    });
+
+    document.getElementById('input-external-fichas-search')?.addEventListener('input', renderExternalFichasModal);
+
+    window.addEventListener('storage', (e) => {
+      if (e.key === EXTERNAL_FICHAS_KEY) {
+        updateExternalFichasCount();
+        const modal = document.getElementById('modal-external-fichas');
+        if (modal && !modal.classList.contains('hidden')) {
+          renderExternalFichasModal();
+        }
+      }
+    });
+
+    window.addEventListener('focus', updateExternalFichasCount);
+  }
+
   // --- ARRANQUE SEGURO DE LA APLICACIÓN ---
   if (document.readyState === 'loading') {
-    window.addEventListener('DOMContentLoaded', startApp);
+    window.addEventListener('DOMContentLoaded', () => {
+      startApp();
+      setupExternalFichasListeners();
+    });
   } else {
     startApp();
+    setupExternalFichasListeners();
   }
 
 })();

@@ -127,6 +127,9 @@
       <button id="btn-import-game" class="btn btn-secondary btn-large">
         <i class="fa-solid fa-file-import"></i> Cargar Sesión (.json)
       </button>
+      <a href="fichas.html" class="btn btn-gold btn-large" title="Crear y gestionar tus fichas estilo Roll20">
+        <i class="fa-solid fa-scroll"></i> Creador de Fichas (Roll20)
+      </a>
       <input type="file" id="input-import-game-file" accept=".json" class="hidden">
     </div>
 
@@ -398,6 +401,16 @@
               </button>
             </div>
           </div>
+          <div class="external-fichas-bar">
+            <button type="button" id="btn-open-external-fichas" class="btn btn-sm btn-gold"
+              title="Colocar fichas creadas en el Creador Roll20 en esta sesión">
+              <i class="fa-solid fa-book-open"></i> Mis Fichas (<span id="external-fichas-count">0</span>)
+            </button>
+            <a href="fichas.html" target="_blank" rel="noopener" class="btn btn-sm btn-secondary"
+              title="Abrir Creador de Fichas estilo Roll20 en una pestaña aparte">
+              <i class="fa-solid fa-up-right-from-square"></i> Creador Roll20
+            </a>
+          </div>
           <div class="search-box">
             <input type="text" id="filter-fichas-input" placeholder="🔍 Buscar personaje o monstruo...">
           </div>
@@ -510,6 +523,16 @@
               <button id="btn-clear-history" class="btn btn-danger btn-sm"><i class="fa-solid fa-trash"></i>
                 Limpiar</button>
             </div>
+          </div>
+          <div class="external-fichas-bar">
+            <button type="button" id="btn-open-external-fichas" class="btn btn-sm btn-gold"
+              title="Colocar fichas creadas en el Creador Roll20 en esta sesión">
+              <i class="fa-solid fa-book-open"></i> Mis Fichas (<span id="external-fichas-count">0</span>)
+            </button>
+            <a href="fichas.html" target="_blank" rel="noopener" class="btn btn-sm btn-secondary"
+              title="Abrir Creador de Fichas estilo Roll20 en una pestaña aparte">
+              <i class="fa-solid fa-up-right-from-square"></i> Creador Roll20
+            </a>
           </div>
           <div class="search-box">
             <input type="text" id="search-history-input" placeholder="🔍 Buscar por nombre de jugador...">
@@ -901,6 +924,10 @@
           <i class="fa-solid fa-user-shield gold-text"></i> Mi Ficha
         </div>
         <div class="mb-sheet-actions">
+          <button type="button" id="mb-btn-open-external-fichas" class="btn btn-xs btn-gold"
+            title="Colocar ficha creada en Creador Roll20">
+            <i class="fa-solid fa-book-open"></i> Mis Fichas
+          </button>
           <button type="button" id="mb-btn-open-full-sheet" class="btn btn-xs btn-outline-gold"
             title="Abrir ficha completa">
             <i class="fa-solid fa-up-right-from-square"></i> Ver Ficha
@@ -1338,6 +1365,40 @@
     </div>
   </div>
 
+  <!-- MODAL: MIS FICHAS EXTERNAS (CREADOR ROLL20) -->
+  <div id="modal-external-fichas" class="modal-overlay hidden">
+    <div class="modal-content modal-xl modal-gallery-catalog">
+      <div class="modal-header">
+        <div class="header-title-wrap">
+          <h3><i class="fa-solid fa-book-open gold-text"></i> Mis Fichas (Creador Roll20)</h3>
+          <span id="modal-external-fichas-count" class="badge-count">0 fichas</span>
+        </div>
+        <button class="modal-close btn-close-modal"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="modal-body modal-gallery-body">
+        <div class="catalog-toolbar">
+          <div class="catalog-search-box">
+            <i class="fa-solid fa-magnifying-glass search-icon"></i>
+            <input type="text" id="input-external-fichas-search" placeholder="Buscar por nombre o clase..."
+              class="form-control">
+          </div>
+          <a href="fichas.html" target="_blank" rel="noopener" class="btn btn-sm btn-gold"
+            style="text-decoration: none; white-space: nowrap;">
+            <i class="fa-solid fa-plus"></i> Abrir Creador Roll20
+          </a>
+        </div>
+        <div id="external-fichas-modal-grid" class="gallery-modal-grid">
+          <!-- Renderizado dinámico -->
+        </div>
+      </div>
+      <div class="modal-footer modal-gallery-footer">
+        <span class="catalog-hint"><i class="fa-solid fa-lightbulb gold-text"></i> Toca "Colocar en Sesión" para
+          añadir tu ficha al centro de la escena actual.</span>
+        <button type="button" class="btn btn-secondary btn-close-modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: DETALLES E INSPECTOR DE PLANTILLA -->
   <div id="modal-template-detail" class="modal-overlay hidden">
     <div class="modal-content modal-md modal-template-inspector">
@@ -1625,7 +1686,7 @@
   <script src="/socket.io/socket.io.js"></script>
   <script>if (typeof io === 'undefined') document.write('<script src="https://cdn.socket.io/4.6.1/socket.io.min.js"><\/script>');</script>
   <!-- Lógica de la Aplicación -->
-  <script src="app.js?v=3.8.5"></script>
+  <script src="app.js?v=3.8.6"></script>
 </body>
 
 </html>

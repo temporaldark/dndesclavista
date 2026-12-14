@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='50' font-size='48'%3E%F0%9F%93%9C%3C/text%3E%3C/svg%3E">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0d15">
+  <title>Creador de Fichas Roll20 - VTT D&D 5e</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Roboto:ital,wght@0,300;0,400;0,500;0,700;1,400&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="fichas.css?v=1.0.0">
+</head>
+
+<body>
+  <!-- BARRA SUPERIOR -->
+  <header class="r20-topbar">
+    <div class="r20-topbar-left">
+      <a href="/" id="btn-back-vtt" class="r20-btn r20-btn-secondary" title="Volver al Tablero VTT">
+        <i class="fa-solid fa-arrow-left"></i> <span>Tablero</span>
+      </a>
+      <div class="r20-brand">
+        <i class="fa-solid fa-scroll gold-text"></i>
+        <span>Creador de Fichas <small class="r20-tag">Estilo Roll20</small></span>
+      </div>
+    </div>
+
+    <div class="r20-topbar-actions">
+      <button type="button" id="btn-new-sheet" class="r20-btn r20-btn-gold">
+        <i class="fa-solid fa-plus"></i> <span>Nueva</span>
+      </button>
+      <button type="button" id="btn-export-all" class="r20-btn r20-btn-secondary" title="Exportar mis fichas (.json)">
+        <i class="fa-solid fa-download"></i> <span class="hide-sm">Exportar</span>
+      </button>
+      <button type="button" id="btn-import-all" class="r20-btn r20-btn-secondary" title="Importar fichas (.json)">
+        <i class="fa-solid fa-upload"></i> <span class="hide-sm">Importar</span>
+      </button>
+      <input type="file" id="input-import-file" accept=".json" hidden>
+    </div>
+  </header>
+
+  <!-- NAVEGACIÓN MÓVIL (LISTA vs EDITOR) -->
+  <div class="r20-mobile-switcher mobile-only">
+    <button type="button" id="mob-tab-editor" class="r20-mob-tab active">
+      <i class="fa-solid fa-pen-to-square"></i> Editor de Ficha
+    </button>
+    <button type="button" id="mob-tab-list" class="r20-mob-tab">
+      <i class="fa-solid fa-address-book"></i> Mis Fichas (<span id="mob-sheets-count">0</span>)
+    </button>
+  </div>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="r20-workspace">
+    <!-- PANEL IZQUIERDO: MIS FICHAS GUARDADAS -->
+    <aside id="r20-sidebar" class="r20-sidebar">
+      <div class="r20-sidebar-header">
+        <h2><i class="fa-solid fa-address-book gold-text"></i> Mis Fichas (<span id="sheets-count">0</span>)</h2>
+        <p class="r20-hint">Se guardan en este navegador para colocarlas en cualquier sesión con 1 clic.</p>
+        <div class="r20-search-wrap">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" id="search-sheets" placeholder="Buscar por nombre o clase...">
+        </div>
+      </div>
+
+      <div id="saved-sheets-list" class="r20-saved-list">
+        <!-- Se llena dinámicamente -->
+      </div>
+    </aside>
+
+    <!-- PANEL DERECHO: HOJA DE PERSONAJE ESTILO ROLL20 -->
+    <section id="r20-editor-pane" class="r20-editor-pane active-mobile">
+      <form id="r20-sheet-form" class="r20-sheet">
+        <input type="hidden" id="sheet-id">
+
+        <!-- BANNER DIDÁCTICO -->
+        <div class="r20-didactic-banner">
+          <i class="fa-solid fa-circle-info gold-text"></i>
+          <div>
+            <strong>Guía rápida:</strong> Completa los datos básicos de tu personaje. Los bonificadores de atributo
+            (<code>FUE</code>, <code>DES</code>, etc.), salvaciones y habilidades se calculan solos. Al guardar, podrás
+            colocar esta ficha directo en tu partida desde <strong>Fichas → Mis Fichas</strong>.
+          </div>
+        </div>
+
+        <!-- CABECERA ESTILO ROLL20 -->
+        <div class="r20-card r20-header-card">
+          <div class="r20-avatar-col">
+            <img id="sheet-avatar-preview" alt="Avatar" class="r20-avatar-img">
+            <div class="r20-avatar-controls">
+              <label for="sheet-avatar-file" class="r20-btn r20-btn-sm r20-btn-secondary">
+                <i class="fa-solid fa-image"></i> Subir Foto
+              </label>
+              <input type="file" id="sheet-avatar-file" accept="image/*" hidden>
+              <input type="text" id="sheet-avatar-url" placeholder="O pega URL de imagen..." class="r20-input-sm">
+            </div>
+          </div>
+
+          <div class="r20-identity-grid">
+            <div class="r20-field span-2">
+              <label for="sheet-nombre">Nombre del Personaje / Criatura *</label>
+              <input type="text" id="sheet-nombre" required placeholder="Ej: Lyra Hojaviento">
+            </div>
+            <div class="r20-field">
+              <label for="sheet-clase">Clase</label>
+              <input type="text" id="sheet-clase" placeholder="Ej: Mago, Guerrero...">
+            </div>
+            <div class="r20-field">
+              <label for="sheet-nivel">Nivel</label>
+              <input type="number" id="sheet-nivel" min="1" max="20" value="1">
+            </div>
+            <div class="r20-field">
+              <label for="sheet-raza">Raza / Especie</label>
+              <input type="text" id="sheet-raza" placeholder="Ej: Elfo, Humano...">
+            </div>
+            <div class="r20-field">
+              <label for="sheet-trasfondo">Trasfondo / Alineamiento</label>
+              <input type="text" id="sheet-trasfondo" placeholder="Ej: Sabio • Caótico Bueno">
+            </div>
+            <div class="r20-field">
+              <label for="sheet-tipo">Tipo de Ficha</label>
+              <select id="sheet-tipo">
+                <option value="jugador">🧙‍♂️ Personaje (Jugador)</option>
+                <option value="npc">👤 NPC</option>
+                <option value="monstruo">🐉 Monstruo</option>
+              </select>
+            </div>
+            <div class="r20-field">
+              <label for="sheet-tamanio">Tamaño en Tablero</label>
+              <select id="sheet-tamanio">
+                <option value="tiny">Tiny (0.5x0.5)</option>
+                <option value="enano">Enano (0.75x0.75)</option>
+                <option value="mediano" selected>Mediano (1x1)</option>
+                <option value="grande">Grande (2x2)</option>
+                <option value="enorme">Enorme (3x3)</option>
+                <option value="gargantua">Gargantúa (4x4)</option>
+              </select>
+            </div>
+            <div class="r20-field">
+              <label for="sheet-altura">Altura (m)</label>
+              <input type="number" id="sheet-altura" step="0.1" min="0.5" value="1.75">
+            </div>
+            <div class="r20-field">
+              <label for="sheet-color-aro">Color de Aro</label>
+              <input type="color" id="sheet-color-aro" value="#c9a84c" class="r20-color-input">
+            </div>
+          </div>
+        </div>
+
+        <!-- PESTAÑAS INTERNAS ESTILO ROLL20 (COMPACTAS EN MÓVIL Y CLARAS EN PC) -->
+        <div class="r20-sheet-tabs">
+          <button type="button" class="r20-tab-btn active" data-section="sec-core">
+            <i class="fa-solid fa-shield-halved"></i> Principal y Combate
+          </button>
+          <button type="button" class="r20-tab-btn" data-section="sec-skills">
+            <i class="fa-solid fa-list-check"></i> Salvaciones y Habilidades
+          </button>
+          <button type="button" class="r20-tab-btn" data-section="sec-actions">
+            <i class="fa-solid fa-wand-sparkles"></i> Ataques, Conjuros y Notas
+          </button>
+        </div>
+
+        <!-- SECCIÓN 1: ATRIBUTOS Y COMBATE -->
+        <div id="sec-core" class="r20-section active">
+          <div class="r20-two-col">
+            <!-- COLUMNA IZQUIERDA: 6 ATRIBUTOS ESTILO ROLL20 -->
+            <div class="r20-card">
+              <div class="r20-card-title-row">
+                <h3><i class="fa-solid fa-dumbbell gold-text"></i> Atributos</h3>
+                <button type="button" id="btn-roll-stats" class="r20-btn r20-btn-xs r20-btn-secondary"
+                  title="Genera 6 valores tirando 4d6 y descartando el menor">
+                  <i class="fa-solid fa-dice"></i> Tirar 4d6
+                </button>
+              </div>
+              <p class="r20-hint">10-11 es promedio (+0). Cada 2 puntos por encima suma +1 al modificador.</p>
+
+              <div class="r20-stats-grid">
+                <div class="r20-stat-box">
+                  <span class="r20-stat-label">FUE</span>
+                  <div class="r20-stat-mod" id="mod-fue">+0</div>
+                  <input type="number" id="sheet-fue" min="1" max="30" value="10">
+                  <small>Fuerza física</small>
+                </div>
+                <div class="r20-stat-box">
+                  <span class="r20-stat-label">DES</span>
+                  <div class="r20-stat-mod" id="mod-des">+0</div>
+                  <input type="number" id="sheet-des" min="1" max="30" value="10">
+                  <small>Agilidad e Ini</small>
+                </div>
+                <div class="r20-stat-box">
+                  <span class="r20-stat-label">CON</span>
+                  <div class="r20-stat-mod" id="mod-con">+0</div>
+                  <input type="number" id="sheet-con" min="1" max="30" value="10">
+                  <small>Resistencia y HP</small>
+                </div>
+                <div class="r20-stat-box">
+                  <span class="r20-stat-label">INT</span>
+                  <div class="r20-stat-mod" id="mod-int">+0</div>
+                  <input type="number" id="sheet-int" min="1" max="30" value="10">
+                  <small>Conocimiento</small>
+                </div>
+                <div class="r20-stat-box">
+                  <span class="r20-stat-label">SAB</span>
+                  <div class="r20-stat-mod" id="mod-sab">+0</div>
+                  <input type="number" id="sheet-sab" min="1" max="30" value="10">
+                  <small>Percepción</small>
+                </div>
+                <div class="r20-stat-box">
+                  <span class="r20-stat-label">CAR</span>
+                  <div class="r20-stat-mod" id="mod-car">+0</div>
+                  <input type="number" id="sheet-car" min="1" max="30" value="10">
+                  <small>Presencia social</small>
+                </div>
+              </div>
+            </div>
+
+            <!-- COLUMNA DERECHA: COMBATE -->
+            <div class="r20-card">
+              <div class="r20-card-title-row">
+                <h3><i class="fa-solid fa-heart-pulse gold-text"></i> Combate</h3>
+                <span class="r20-prof-badge" title="Bono de Competencia automático según nivel">
+                  Competencia: <strong id="prof-bonus-display">+2</strong>
+                </span>
+              </div>
+
+              <div class="r20-combat-grid">
+                <div class="r20-vital-box">
+                  <label for="sheet-ac"><i class="fa-solid fa-shield"></i> CA (Armadura)</label>
+                  <input type="number" id="sheet-ac" min="0" value="12" required>
+                  <small>Dificultad para golpearte</small>
+                </div>
+                <div class="r20-vital-box">
+                  <label for="sheet-ini"><i class="fa-solid fa-bolt"></i> Iniciativa</label>
+                  <input type="number" id="sheet-ini" value="0">
+                  <small>Se ajusta con DES</small>
+                </div>
+                <div class="r20-vital-box">
+                  <label for="sheet-vel"><i class="fa-solid fa-person-running"></i> Velocidad (pies)</label>
+                  <input type="number" id="sheet-vel" min="0" step="5" value="30">
+                  <small>30 pies = 6 casillas</small>
+                </div>
+              </div>
+
+              <div class="r20-hp-panel">
+                <div class="r20-hp-header">
+                  <span><i class="fa-solid fa-heart text-red"></i> Puntos de Golpe (HP)</span>
+                  <button type="button" id="btn-sync-hp" class="r20-btn r20-btn-xs r20-btn-secondary">
+                    Llenar HP
+                  </button>
+                </div>
+                <div class="r20-hp-inputs">
+                  <div class="r20-field">
+                    <label for="sheet-hp-act">HP Actual</label>
+                    <input type="number" id="sheet-hp-act" value="10" required>
+                  </div>
+                  <div class="r20-field">
+                    <label for="sheet-hp-max">HP Máximo</label>
+                    <input type="number" id="sheet-hp-max" min="1" value="10" required>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECCIÓN 2: SALVACIONES Y HABILIDADES -->
+        <div id="sec-skills" class="r20-section">
+          <div class="r20-two-col">
+            <div class="r20-card">
+              <h3><i class="fa-solid fa-shield-cat gold-text"></i> Tiradas de Salvación</h3>
+              <p class="r20-hint">Marca las salvaciones en las que tu clase sea competente para sumar tu bono.</p>
+              <div id="saves-list" class="r20-checks-list"></div>
+            </div>
+
+            <div class="r20-card">
+              <h3><i class="fa-solid fa-compass gold-text"></i> Habilidades</h3>
+              <p class="r20-hint">Marca las habilidades entrenadas; el bono total se actualiza automáticamente.</p>
+              <div id="skills-list" class="r20-checks-list r20-skills-two-col"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECCIÓN 3: ATAQUES, CONJUROS Y NOTAS -->
+        <div id="sec-actions" class="r20-section">
+          <div class="r20-two-col">
+            <div class="r20-card">
+              <h3><i class="fa-solid fa-swords gold-text"></i> Ataques y Armas</h3>
+              <p class="r20-hint">Ejemplo: <em>Espada larga: +5 al golpe, 1d8+3 cortante</em></p>
+              <textarea id="sheet-ataques" rows="5"
+                placeholder="Lista tus armas, bonificadores de ataque y dados de daño..."></textarea>
+
+              <h3 style="margin-top: 14px;"><i class="fa-solid fa-wand-magic-sparkles gold-text"></i> Conjuros y Ranuras</h3>
+              <textarea id="sheet-conjuros" rows="5"
+                placeholder="Trucos, conjuros preparados, CD de salvación..."></textarea>
+            </div>
+
+            <div class="r20-card">
+              <h3><i class="fa-solid fa-scroll gold-text"></i> Rasgos, Talentos y Equipo</h3>
+              <p class="r20-hint">Todo lo que escribas aquí aparecerá en las notas de tu ficha dentro del tablero.</p>
+              <textarea id="sheet-rasgos" rows="5"
+                placeholder="Visión en la oscuridad, rasgos raciales, dotes, habilidades de clase..."></textarea>
+
+              <h3 style="margin-top: 14px;"><i class="fa-solid fa-sack-dollar gold-text"></i> Equipo y Notas Extra</h3>
+              <textarea id="sheet-equipo" rows="5"
+                placeholder="Armadura, pociones, monedas de oro, historia breve..."></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- BARRA INFERIOR FIJA DE GUARDADO -->
+        <div class="r20-sticky-footer">
+          <div id="save-feedback" class="r20-save-feedback"></div>
+          <div class="r20-footer-buttons">
+            <button type="button" id="btn-duplicate-sheet" class="r20-btn r20-btn-secondary hidden">
+              <i class="fa-solid fa-copy"></i> Duplicar
+            </button>
+            <button type="submit" id="btn-save-sheet" class="r20-btn r20-btn-gold r20-btn-lg">
+              <i class="fa-solid fa-floppy-disk"></i> Guardar Ficha
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <div id="r20-toast" class="r20-toast hidden"></div>
+
+  <script src="fichas.js?v=1.0.0"></script>
+</body>
+
+</html>

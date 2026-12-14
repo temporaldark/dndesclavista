@@ -684,6 +684,22 @@ button:focus {
   gap: 12px;
 }
 
+.external-fichas-bar {
+  display: flex;
+  gap: 6px;
+  padding: 6px 10px 0;
+}
+
+.external-fichas-bar .btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
 .ficha-card {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
