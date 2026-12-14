@@ -2054,9 +2054,7 @@
   }
 
   let lastCombatPulseTime = 0;
-  let lastGifFrameTime = 0;
-  let hasVisibleGifToken = false;
-  let gifTokenHost = null;
+  let gifTokensOverlay = null;
 
   function isAnimatedGifUrl(url) {
     if (!url || typeof url !== 'string') return false;
@@ -2064,21 +2062,49 @@
     return lower.startsWith('data:image/gif') || /\.gif($|[?#])/.test(lower);
   }
 
-  function mountGifTokenImg(img) {
-    if (!img || img._gifMounted) return;
-    if (!gifTokenHost && document.body) {
-      gifTokenHost = document.createElement('div');
-      gifTokenHost.id = 'gif-token-cache-container';
-      gifTokenHost.setAttribute('aria-hidden', 'true');
-      gifTokenHost.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;opacity:0.01;pointer-events:none;overflow:hidden;z-index:-1;';
-      document.body.appendChild(gifTokenHost);
+  function syncGifTokensOverlay(visibleGifSprites) {
+    const parent = canvas?.parentElement;
+    if (!parent) return;
+    if (!gifTokensOverlay) {
+      gifTokensOverlay = document.createElement('div');
+      gifTokensOverlay.id = 'gif-tokens-overlay';
+      gifTokensOverlay.setAttribute('aria-hidden', 'true');
+      gifTokensOverlay.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2;';
+      parent.appendChild(gifTokensOverlay);
     }
-    if (gifTokenHost) {
-      img.style.width = '1px';
-      img.style.height = '1px';
-      gifTokenHost.appendChild(img);
-      img._gifMounted = true;
-    }
+
+    const activeIds = new Set(visibleGifSprites.map(s => String(s.id)));
+    Array.from(gifTokensOverlay.children).forEach(el => {
+      if (!activeIds.has(el.dataset.fichaId)) {
+        el.remove();
+      }
+    });
+
+    visibleGifSprites.forEach(s => {
+      const idStr = String(s.id);
+      let img = gifTokensOverlay.querySelector(`img[data-ficha-id="${CSS.escape(idStr)}"]`);
+      if (!img) {
+        img = document.createElement('img');
+        img.dataset.fichaId = idStr;
+        img.referrerPolicy = 'no-referrer';
+        img.alt = '';
+        img.style.cssText = 'position:absolute;top:0;left:0;border-radius:50%;object-fit:cover;pointer-events:none;will-change:transform;';
+        img.addEventListener('error', () => {
+          failedImageUrls.add(s.src);
+          img.remove();
+          markDirty();
+        });
+        gifTokensOverlay.appendChild(img);
+      }
+      if (img.dataset.rawSrc !== s.src) {
+        img.dataset.rawSrc = s.src;
+        img.src = s.src;
+      }
+      img.style.width = `${s.size}px`;
+      img.style.height = `${s.size}px`;
+      img.style.transform = `translate3d(${s.x}px, ${s.y}px, 0)`;
+      img.style.opacity = String(s.alpha);
+    });
   }
 
   function rafRender(timestamp) {
@@ -2094,12 +2120,11 @@
     if (!shouldRender && hasDiceAnim) {
       shouldRender = true;
     }
-    if (!shouldRender && (shouldAnimateCombat || hasVisibleGifToken)) {
-      // Pulso suave a ~25 FPS para combate o tokens GIF sin saturar la CPU
+    if (!shouldRender && shouldAnimateCombat) {
+      // Pulso suave de combate en reposo a ~25 FPS para no saturar la CPU
       const now = timestamp || Date.now();
-      if (now - lastCombatPulseTime >= 40 && now - lastGifFrameTime >= 40) {
+      if (now - lastCombatPulseTime >= 40) {
         lastCombatPulseTime = now;
-        lastGifFrameTime = now;
         shouldRender = true;
       }
     }
@@ -2109,7 +2134,7 @@
       renderCanvas();
     }
 
-    if (shouldAnimateCombat || hasDiceAnim || hasVisibleGifToken) {
+    if (shouldAnimateCombat || hasDiceAnim) {
       rafScheduled = true;
       requestAnimationFrame(rafRender);
     }
@@ -2374,7 +2399,7 @@
   // Renderizado Principal del Tablero Optimizado
   function renderCanvas() {
     if (!ctx || !canvas) return;
-    hasVisibleGifToken = false;
+    const visibleGifSprites = [];
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -2623,21 +2648,27 @@
         ctx.textBaseline = 'middle';
         ctx.fillText('❓', cx, cy);
       } else if (ficha.imagen) {
-        const isGif = isAnimatedGifUrl(ficha.imagen);
+        const isGif = isAnimatedGifUrl(ficha.imagen) && !failedImageUrls.has(ficha.imagen);
+        if (isGif) {
+          visibleGifSprites.push({
+            id: ficha.id,
+            src: ficha.imagen,
+            x: viewport.panX + px * viewport.zoom,
+            y: viewport.panY + py * viewport.zoom,
+            size: tokenWidth * viewport.zoom,
+            alpha: ficha.hp_actual <= 0 ? 0.4 : (ficha.oculto ? 0.45 : 1)
+          });
+        }
         let img = tokenImagesCache[ficha.imagen];
         if (!img) {
           img = new Image();
           img.referrerPolicy = 'no-referrer';
-          if (isGif) mountGifTokenImg(img);
           img.src = ficha.imagen;
           tokenImagesCache[ficha.imagen] = img;
           img.onload = () => markDirty();
           img.onerror = () => { img._failed = true; failedImageUrls.add(ficha.imagen); markDirty(); };
-        } else if (isGif && !img._gifMounted) {
-          mountGifTokenImg(img);
         }
         if (img.complete && img.naturalWidth > 0 && !img._failed) {
-          if (isGif) hasVisibleGifToken = true;
           ctx.drawImage(img, px, py, tokenWidth, tokenHeight);
         } else {
           drawFallbackToken(ctx, px, py, tokenWidth, tokenHeight, ficha);
@@ -2793,6 +2824,8 @@
         }
       }
     });
+
+    syncGifTokensOverlay(visibleGifSprites);
 
     // 5.5. Dibujar Capa Techo de Props (por encima de las fichas)
     if (state.props && state.props.length > 0) {
