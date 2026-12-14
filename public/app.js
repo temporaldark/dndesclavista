@@ -2059,7 +2059,7 @@
   function isAnimatedGifUrl(url) {
     if (!url || typeof url !== 'string') return false;
     const lower = url.trim().toLowerCase();
-    return lower.startsWith('data:image/gif') || /\.gif($|[?#])/.test(lower);
+    return lower.startsWith('data:image/gif') || /\.gif($|[/?#])/.test(lower) || /[?&](format|fm|f)=gif/.test(lower);
   }
 
   function syncGifTokensOverlay(visibleGifSprites) {
