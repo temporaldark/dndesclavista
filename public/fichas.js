@@ -83,6 +83,14 @@
   }
 
   function compressImage(file, maxW = 400, maxH = 400, quality = 0.85) {
+    if (file && file.type === 'image/gif') {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => resolve(ev.target.result);
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(file);
+      });
+    }
     return new Promise((resolve) => {
       const reader = new FileReader();
       reader.onload = (ev) => {

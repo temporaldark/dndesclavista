@@ -2054,6 +2054,33 @@
   }
 
   let lastCombatPulseTime = 0;
+  let lastGifFrameTime = 0;
+  let hasVisibleGifToken = false;
+  let gifTokenHost = null;
+
+  function isAnimatedGifUrl(url) {
+    if (!url || typeof url !== 'string') return false;
+    const lower = url.trim().toLowerCase();
+    return lower.startsWith('data:image/gif') || /\.gif($|[?#])/.test(lower);
+  }
+
+  function mountGifTokenImg(img) {
+    if (!img || img._gifMounted) return;
+    if (!gifTokenHost && document.body) {
+      gifTokenHost = document.createElement('div');
+      gifTokenHost.id = 'gif-token-cache-container';
+      gifTokenHost.setAttribute('aria-hidden', 'true');
+      gifTokenHost.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;opacity:0.01;pointer-events:none;overflow:hidden;z-index:-1;';
+      document.body.appendChild(gifTokenHost);
+    }
+    if (gifTokenHost) {
+      img.style.width = '1px';
+      img.style.height = '1px';
+      gifTokenHost.appendChild(img);
+      img._gifMounted = true;
+    }
+  }
+
   function rafRender(timestamp) {
     rafScheduled = false;
     const shouldAnimateCombat = state.combate && state.combate.activo && state.combate.participantes && state.combate.participantes.length > 0;
@@ -2067,11 +2094,12 @@
     if (!shouldRender && hasDiceAnim) {
       shouldRender = true;
     }
-    if (!shouldRender && shouldAnimateCombat) {
-      // Pulso suave de combate en reposo a ~25 FPS para no saturar la CPU
+    if (!shouldRender && (shouldAnimateCombat || hasVisibleGifToken)) {
+      // Pulso suave a ~25 FPS para combate o tokens GIF sin saturar la CPU
       const now = timestamp || Date.now();
-      if (now - lastCombatPulseTime >= 40) {
+      if (now - lastCombatPulseTime >= 40 && now - lastGifFrameTime >= 40) {
         lastCombatPulseTime = now;
+        lastGifFrameTime = now;
         shouldRender = true;
       }
     }
@@ -2081,7 +2109,7 @@
       renderCanvas();
     }
 
-    if (shouldAnimateCombat || hasDiceAnim) {
+    if (shouldAnimateCombat || hasDiceAnim || hasVisibleGifToken) {
       rafScheduled = true;
       requestAnimationFrame(rafRender);
     }
@@ -2346,6 +2374,7 @@
   // Renderizado Principal del Tablero Optimizado
   function renderCanvas() {
     if (!ctx || !canvas) return;
+    hasVisibleGifToken = false;
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -2594,16 +2623,21 @@
         ctx.textBaseline = 'middle';
         ctx.fillText('❓', cx, cy);
       } else if (ficha.imagen) {
+        const isGif = isAnimatedGifUrl(ficha.imagen);
         let img = tokenImagesCache[ficha.imagen];
         if (!img) {
           img = new Image();
           img.referrerPolicy = 'no-referrer';
+          if (isGif) mountGifTokenImg(img);
           img.src = ficha.imagen;
           tokenImagesCache[ficha.imagen] = img;
           img.onload = () => markDirty();
           img.onerror = () => { img._failed = true; failedImageUrls.add(ficha.imagen); markDirty(); };
+        } else if (isGif && !img._gifMounted) {
+          mountGifTokenImg(img);
         }
         if (img.complete && img.naturalWidth > 0 && !img._failed) {
+          if (isGif) hasVisibleGifToken = true;
           ctx.drawImage(img, px, py, tokenWidth, tokenHeight);
         } else {
           drawFallbackToken(ctx, px, py, tokenWidth, tokenHeight, ficha);
